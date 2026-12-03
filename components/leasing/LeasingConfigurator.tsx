@@ -6,7 +6,7 @@ import Icon from "@/components/b2b/Icon";
 import { SalesForm } from "@/components/embeds";
 import { createClient } from "@/lib/supabase/client";
 import Flag from "@/components/b2b/Flag";
-import { PriceDrop, Strike, useBlackFriday } from "@/components/store/BlackFriday";
+import { PriceDrop, Strike, useBlackFriday, useChristmas } from "@/components/store/BlackFriday";
 import { DELIVERY_REGIONS, REGIONS, isRegion, useRegion, useT, type Region } from "@/lib/i18n";
 import {
   PACKAGES,
@@ -83,8 +83,10 @@ export default function LeasingConfigurator() {
   }, [pkg, term, species, sparesKit]);
 
   const promo = useBlackFriday();
+  const christmas = useChristmas();
   const plan = PACKAGES[pkg];
-  const price = packagePrice(pkg, promo);
+  const price = packagePrice(pkg, promo, christmas);
+  const depositCut = price.deposit < plan.deposit;
   const starterPrice = packagePrice("starter", promo);
   const microPrice = packagePrice("micro", promo);
   const months = termMonths(pkg, term);
@@ -330,7 +332,7 @@ export default function LeasingConfigurator() {
             </div>
 
             {/* Sticky summary */}
-            <aside className={`lg:sticky ${promo ? "lg:top-36" : "lg:top-24"}`}>
+            <aside className={`lg:sticky ${promo || christmas ? "lg:top-36" : "lg:top-24"}`}>
               <div className="rounded-2xl bg-surface-canvas p-space-lg shadow-lg md:p-space-xl">
                 <div className="mb-1 text-sm text-steel">{t("sum_est")}</div>
                 {promo && <PriceDrop list={plan.monthlyRate} price={price.monthlyRate} label={money(plan.monthlyRate)} />}
@@ -353,10 +355,18 @@ export default function LeasingConfigurator() {
                   <div className="flex items-center justify-between">
                     <span className="font-semibold text-surface-navy">{t("sum_due")}</span>
                     <span className="flex items-baseline gap-2">
-                      {promo && <Strike className="text-body-lg text-steel">{money(plan.deposit)}</Strike>}
+                      {depositCut && <Strike className="text-body-lg text-steel">{money(plan.deposit)}</Strike>}
                       <span className="text-2xl font-bold text-surface-navy">{money(price.deposit)}</span>
                     </span>
                   </div>
+                  {depositCut && !promo && (
+                    <div className="mt-1 flex flex-wrap items-center gap-2">
+                      <span className="rounded-pill bg-error px-2 py-0.5 text-xs font-bold uppercase text-on-primary">
+                        −{Math.round((1 - price.deposit / plan.deposit) * 100)}%
+                      </span>
+                      <span className="text-sm font-semibold text-error">{t("xmas_dep_note")}</span>
+                    </div>
+                  )}
                   <div className="text-sm text-steel">{t("sum_kaution_note")}</div>
                 </div>
 

@@ -7,7 +7,7 @@ import { usePathname } from "next/navigation";
 import { MotionConfig, motion } from "framer-motion";
 import Icon from "@/components/b2b/Icon";
 import { useT } from "@/lib/i18n";
-import { BLACK_FRIDAY_ENDS_AT, isBlackFriday } from "@/lib/leasing";
+import { BLACK_FRIDAY_ENDS_AT, CHRISTMAS_ENDS_AT, isBlackFriday, isChristmas } from "@/lib/leasing";
 import dict from "@/content/i18n/landing.json";
 
 // Pages where a sales banner would get in the way of a finished or abandoned payment.
@@ -18,14 +18,21 @@ function subscribeToClock(onTick: () => void) {
   return () => clearInterval(id);
 }
 
+/** Seconds until the running sale ends: Black Friday first, then the Christmas offer. */
 function secondsLeft() {
-  return Math.max(0, Math.floor((BLACK_FRIDAY_ENDS_AT - Date.now()) / 1000));
+  const end = isBlackFriday() ? BLACK_FRIDAY_ENDS_AT : CHRISTMAS_ENDS_AT;
+  return Math.max(0, Math.floor((end - Date.now()) / 1000));
 }
 
 /** True while the sale runs; flips by itself when the countdown reaches zero. */
 export function useBlackFriday() {
-  // The pages are prerendered during the sale, so hydration starts from "on".
-  return useSyncExternalStore(subscribeToClock, isBlackFriday, () => true);
+  // On the server, use the moment of rendering so an ended sale never flashes back in.
+  return useSyncExternalStore(subscribeToClock, isBlackFriday, () => isBlackFriday());
+}
+
+/** True while the Christmas deposit offer runs; flips by itself at the end of 31 Dec 2026. */
+export function useChristmas() {
+  return useSyncExternalStore(subscribeToClock, isChristmas, () => isChristmas());
 }
 
 /** An old price with a line drawn through its middle when it scrolls into view. */
@@ -48,10 +55,22 @@ export function Strike({ children, className = "" }: { children: ReactNode; clas
 }
 
 /** "~~€699~~ [BLACK FRIDAY −14%]": the line shown above a discounted price. */
-export function PriceDrop({ list, price, label }: { list: number; price: number; label: string }) {
+export function PriceDrop({
+  list,
+  price,
+  label,
+  tag = "Black Friday",
+  className = "",
+}: {
+  list: number;
+  price: number;
+  label: string;
+  tag?: string;
+  className?: string;
+}) {
   const percent = Math.round((1 - price / list) * 100);
   return (
-    <div className="mb-1 flex flex-wrap items-center gap-2">
+    <div className={`mb-1 flex flex-wrap items-center gap-2 ${className}`}>
       <Strike className="text-headline-md text-steel">{label}</Strike>
       <MotionConfig reducedMotion="user">
         <motion.span
@@ -62,7 +81,7 @@ export function PriceDrop({ list, price, label }: { list: number; price: number;
           transition={{ type: "spring", stiffness: 380, damping: 18, delay: 0.7 }}
         >
           <span aria-hidden className="bf-sweep absolute inset-0" />
-          <span className="relative">Black Friday</span>
+          <span className="relative">{tag}</span>
           <span className="relative font-extrabold text-on-primary">−{percent}%</span>
         </motion.span>
       </MotionConfig>
@@ -116,9 +135,10 @@ function Countdown() {
 export function BlackFridayBanner() {
   const t = useT(dict);
   const promo = useBlackFriday();
+  const christmas = useChristmas();
   const pathname = usePathname();
 
-  if (!promo || NO_BANNER_PATHS.some((path) => pathname.startsWith(path))) return null;
+  if ((!promo && !christmas) || NO_BANNER_PATHS.some((path) => pathname.startsWith(path))) return null;
 
   return (
     <aside className="sticky top-16 z-40 overflow-hidden bg-[#05080f] px-margin py-1.5 text-on-primary shadow-md md:px-margin-tablet lg:px-margin-desktop lg:py-space-sm">
@@ -130,9 +150,11 @@ export function BlackFridayBanner() {
         <div className="contents">
           <span className="inline-flex shrink-0 items-center gap-1.5 text-body-sm font-extrabold uppercase tracking-[0.08em] text-accent-aquamarine sm:gap-2 sm:text-body-md sm:tracking-[0.18em]">
             <span className="h-2 w-2 animate-pulse rounded-full bg-accent-aquamarine" />
-            Black Friday
+            {promo ? "Black Friday" : t("xmas_tag")}
           </span>
-          <span className="order-last w-full text-center text-body-sm font-medium lg:order-none lg:w-auto lg:flex-1 lg:text-left lg:text-body-md">{t("bf_headline")}</span>
+          <span className="order-last w-full text-center text-body-sm font-medium lg:order-none lg:w-auto lg:flex-1 lg:text-left lg:text-body-md">
+            {promo ? t("bf_headline") : t("xmas_headline")}
+          </span>
         </div>
 
         <div className="flex shrink-0 items-center gap-x-2 sm:gap-x-space-md">

@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import Icon from "@/components/b2b/Icon";
-import { PriceDrop, Strike, useBlackFriday } from "@/components/store/BlackFriday";
+import { PriceDrop, Strike, useBlackFriday, useChristmas } from "@/components/store/BlackFriday";
 import { useRegion, useT } from "@/lib/i18n";
 import { PACKAGES, packagePrice } from "@/lib/leasing";
 import dict from "@/content/i18n/landing.json";
@@ -57,9 +57,11 @@ export default function Pricing() {
   const t = useT(dict);
   const { locale } = useRegion();
   const promo = useBlackFriday();
+  const christmas = useChristmas();
   const money = (n: number) => "€" + n.toLocaleString(locale);
-  const starter = packagePrice("starter", promo);
-  const micro = packagePrice("micro", promo);
+  const starter = packagePrice("starter", promo, christmas);
+  const micro = packagePrice("micro", promo, christmas);
+  const starterDepositCut = starter.deposit < PACKAGES.starter.deposit;
   const microListRate = PACKAGES.micro.monthlyRate / PACKAGES.micro.cubes;
   const microRate = micro.monthlyRate / PACKAGES.micro.cubes;
   const button = "block w-full rounded px-space-md py-3.5 text-center text-body-md font-bold transition-colors";
@@ -99,7 +101,22 @@ export default function Pricing() {
               <Link href="/leasing?pkg=starter" className={`${button} bg-surface-subtle text-surface-navy shadow-sm hover:bg-surface-container`}>
                 {t("starter_cta")}
               </Link>
-              {promo ? (
+              {starterDepositCut && !promo ? (
+                <div className="mt-3 rounded-lg bg-error/5 p-space-sm text-center ring-1 ring-error/25">
+                  <div className="text-label-legal text-steel">{t("bf_starter_dep")}</div>
+                  <PriceDrop
+                    list={PACKAGES.starter.deposit}
+                    price={starter.deposit}
+                    label={money(PACKAGES.starter.deposit)}
+                    tag={t("xmas_tag")}
+                    className="justify-center"
+                  />
+                  <div className="text-headline-md font-bold text-surface-navy">
+                    {money(starter.deposit)} <span className="text-body-sm font-normal text-steel">{t("bf_net")}</span>
+                  </div>
+                  <div className="mt-0.5 text-body-sm font-semibold text-error">{t("xmas_dep")}</div>
+                </div>
+              ) : starterDepositCut ? (
                 <div className="mt-2 text-center text-label-legal text-steel">
                   {t("bf_starter_dep")} <Strike className="mx-0.5">{money(PACKAGES.starter.deposit)}</Strike>{" "}
                   <strong className="text-surface-navy">{money(starter.deposit)}</strong> {t("bf_net")}

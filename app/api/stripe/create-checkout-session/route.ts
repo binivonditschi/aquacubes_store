@@ -8,6 +8,7 @@ import {
   PACKAGES,
   SPARES_KIT_PRICE,
   isBlackFriday,
+  isChristmas,
   isPackageId,
   isSpecies,
   isTerm,
@@ -35,7 +36,7 @@ export async function POST(req: NextRequest) {
     }
 
     const plan = PACKAGES[pkg];
-    const { monthlyRate, deposit } = packagePrice(pkg, isBlackFriday());
+    const { monthlyRate, deposit } = packagePrice(pkg, isBlackFriday(), isChristmas());
     const config: LeasingConfig = {
       pkg,
       term,

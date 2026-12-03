@@ -18,6 +18,8 @@ export interface LeasingPackage {
   promoMonthlyRate: number;
   /** Black Friday reservation deposit in EUR, net. */
   promoDeposit: number;
+  /** Christmas reservation deposit in EUR, net, if the package has one. */
+  christmasDeposit?: number;
   minMonths: number;
   extMonths: number;
 }
@@ -29,8 +31,15 @@ export function isBlackFriday(now = Date.now()): boolean {
   return now <= BLACK_FRIDAY_ENDS_AT;
 }
 
+/** The Christmas deposit applies until this moment (end of 31 Dec 2026, German time), then reverts by itself. */
+export const CHRISTMAS_ENDS_AT = Date.parse("2026-12-31T23:59:59+01:00");
+
+export function isChristmas(now = Date.now()): boolean {
+  return now <= CHRISTMAS_ENDS_AT;
+}
+
 export const PACKAGES: Record<PackageId, LeasingPackage> = {
-  starter: { id: "starter", name: "Starter · 1 Cube", cubes: 1, monthlyRate: 699, deposit: 1000, promoMonthlyRate: 599, promoDeposit: 500, minMonths: 6, extMonths: 12 },
+  starter: { id: "starter", name: "Starter · 1 Cube", cubes: 1, monthlyRate: 699, deposit: 1000, promoMonthlyRate: 599, promoDeposit: 500, christmasDeposit: 500, minMonths: 6, extMonths: 12 },
   micro: { id: "micro", name: "Micro-Farm · 10 Cubes", cubes: 10, monthlyRate: 4990, deposit: 10000, promoMonthlyRate: 3990, promoDeposit: 5000, minMonths: 24, extMonths: 36 },
 };
 
@@ -40,12 +49,11 @@ export const SPARES_KIT_PRICE = 1850;
 export const SPECIES = ["Seesaibling", "Regenbogenforelle", "Wolfsbarsch", "Nil-Tilapia"] as const;
 export type Species = (typeof SPECIES)[number];
 
-/** The rate and deposit to show and charge, depending on whether the sale is running. */
-export function packagePrice(pkg: PackageId, promo: boolean): { monthlyRate: number; deposit: number } {
+/** The rate and deposit to show and charge, depending on which sale is running. */
+export function packagePrice(pkg: PackageId, promo: boolean, christmas = false): { monthlyRate: number; deposit: number } {
   const plan = PACKAGES[pkg];
-  return promo
-    ? { monthlyRate: plan.promoMonthlyRate, deposit: plan.promoDeposit }
-    : { monthlyRate: plan.monthlyRate, deposit: plan.deposit };
+  if (promo) return { monthlyRate: plan.promoMonthlyRate, deposit: plan.promoDeposit };
+  return { monthlyRate: plan.monthlyRate, deposit: christmas ? (plan.christmasDeposit ?? plan.deposit) : plan.deposit };
 }
 
 export function isPackageId(value: unknown): value is PackageId {
